@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: maleda
+      POSTGRES_PASSWORD: maleda
+      POSTGRES_DB: maleda
+    ports:
+      - "5432:5432"
+    volumes:
+      - maleda_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maleda"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: postgresql://maleda:maleda@postgres:5432/maleda
+      JWT_SECRET: maleda-jwt-secret-change-in-production-32chars
+      NODE_ENV: production
+      PORT: 4000
+      UPLOAD_DIR: ./server/uploads
+    volumes:
+      - maleda_uploads:/app/server/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  maleda_pg:
+  maleda_uploads:

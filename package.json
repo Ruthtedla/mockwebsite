@@ -1,0 +1,18 @@
+{
+  "name": "maleda-dairy",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w server && npm run build -w client",
+    "start": "npm run build && NODE_ENV=production npm run start -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:seed": "npm run db:seed -w server",
+    "setup": "npm run db:migrate -w server && npm run db:seed -w server",
+    "setup:check": "bash scripts/setup.sh"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}

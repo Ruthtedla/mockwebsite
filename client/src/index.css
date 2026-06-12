@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --color-primary: #047857;
+  --color-primary-dark: #065f46;
+  --color-accent: #f59e0b;
+}
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .statement-print,
+  .statement-print * {
+    visibility: visible;
+  }
+  .statement-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}
