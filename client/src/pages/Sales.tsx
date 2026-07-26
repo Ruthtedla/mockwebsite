@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { PageHeader, Card, Field, Input, Button, Table, Badge } from "@/components/ui";
+import { RowActions } from "@/components/RowActions";
 import { fmtCurrency, today, paymentBadge } from "@/utils/format";
 
 export function Sales() {
@@ -18,6 +19,14 @@ export function Sales() {
   });
   const [payForm, setPayForm] = useState({ customerId: "", saleId: "", paymentDate: today(), amount: "" });
   const [error, setError] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editForm, setEditForm] = useState({
+    orderNumber: "",
+    saleDate: today(),
+    amountPaid: "",
+    items: [] as { id: string; productName: string; quantity: string; sellingPrice: string }[],
+  });
 
   const load = () => api<Record<string, unknown>[]>("/sales").then(setSales);
   useEffect(() => {
@@ -27,6 +36,72 @@ export function Sales() {
   }, []);
 
   const lineTotal = form.quantity && form.sellingPrice ? (Number(form.quantity) * Number(form.sellingPrice)).toFixed(2) : "0";
+
+  const openEdit = async (s: Record<string, unknown>) => {
+    setEditId(s.id as string);
+    setEditLoading(true);
+    try {
+      const data = await api<{ sale: Record<string, unknown>; items: Record<string, unknown>[] }>(`/sales/${s.id}`);
+      setEditForm({
+        orderNumber: data.sale.order_number as string,
+        saleDate: data.sale.sale_date as string,
+        amountPaid: String(data.sale.amount_paid),
+        items: data.items.map((i) => ({
+          id: i.id as string,
+          productName: i.product_name as string,
+          quantity: String(i.quantity),
+          sellingPrice: String(i.selling_price),
+        })),
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load sale");
+      setEditId(null);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const updateEditItem = (itemId: string, field: "quantity" | "sellingPrice", value: string) => {
+    setEditForm({
+      ...editForm,
+      items: editForm.items.map((i) => (i.id === itemId ? { ...i, [field]: value } : i)),
+    });
+  };
+
+  const editLineTotal = editForm.items.reduce((sum, i) => sum + Number(i.quantity || 0) * Number(i.sellingPrice || 0), 0);
+
+  const saveEdit = async () => {
+    if (!editId) return;
+    try {
+      await api(`/sales/${editId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          orderNumber: editForm.orderNumber,
+          saleDate: editForm.saleDate,
+          amountPaid: Number(editForm.amountPaid),
+          items: editForm.items.map((i) => ({
+            id: i.id,
+            quantity: Number(i.quantity),
+            sellingPrice: Number(i.sellingPrice),
+          })),
+        }),
+      });
+      setEditId(null);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed");
+    }
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Remove this sale? Stock will be restored.")) return;
+    try {
+      await api(`/sales/${id}`, { method: "DELETE" });
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,17 +182,57 @@ export function Sales() {
 
       <Card className="mt-6">
         <Table
-          headers={["Order", "Customer", "Date", "Total", "Paid", "Status"]}
+          headers={["Order", "Customer", "Product", "Qty", "Date", "Total", "Paid", "Status", "Actions"]}
           rows={sales.map((s) => [
             <span key={`o-${s.id}`} className="flex items-center gap-2">{s.order_number as string}{(s.order_number as string).startsWith("WEB-") && <Badge color="blue">Online</Badge>}</span>,
             s.customer_name as string,
+            (s.product_names as string) || "—",
+            (s.quantities as string) || "—",
             s.sale_date as string,
             fmtCurrency(Number(s.total_amount)),
             fmtCurrency(Number(s.amount_paid)),
-            <Badge key={s.id as string} color={paymentBadge(s.payment_status as string)}>{s.payment_status as string}</Badge>,
+            <Badge key={`badge-${s.id}`} color={paymentBadge(s.payment_status as string)}>{s.payment_status as string}</Badge>,
+            <RowActions key={`act-${s.id}`} onEdit={() => openEdit(s)} onDelete={() => remove(s.id as string)} />,
           ])}
         />
       </Card>
+
+      {editId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[90vh] w-full max-w-md overflow-auto">
+            <h3 className="mb-4 font-bold">Edit Sale</h3>
+            {editLoading ? (
+              <p className="text-sm text-stone-500">Loading...</p>
+            ) : (
+              <>
+                <Field label="Order Number"><Input value={editForm.orderNumber} onChange={(e) => setEditForm({ ...editForm, orderNumber: e.target.value })} /></Field>
+                <Field label="Date"><Input type="date" value={editForm.saleDate} onChange={(e) => setEditForm({ ...editForm, saleDate: e.target.value })} /></Field>
+                {editForm.items.map((item) => (
+                  <div key={item.id} className="mb-4 rounded-lg border p-3">
+                    <p className="mb-2 text-sm font-semibold">{item.productName}</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label="Quantity">
+                        <Input type="number" min={1} value={item.quantity} onChange={(e) => updateEditItem(item.id, "quantity", e.target.value)} />
+                      </Field>
+                      <Field label="Price">
+                        <Input type="number" value={item.sellingPrice} onChange={(e) => updateEditItem(item.id, "sellingPrice", e.target.value)} />
+                      </Field>
+                    </div>
+                  </div>
+                ))}
+                <div className="mb-4 rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950">
+                  <p className="text-sm">Sale total: <strong>{editLineTotal.toFixed(2)} ETB</strong></p>
+                </div>
+                <Field label="Amount Paid"><Input type="number" value={editForm.amountPaid} onChange={(e) => setEditForm({ ...editForm, amountPaid: e.target.value })} /></Field>
+                <div className="mt-4 flex gap-2">
+                  <Button onClick={saveEdit}>Save</Button>
+                  <Button variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+                </div>
+              </>
+            )}
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

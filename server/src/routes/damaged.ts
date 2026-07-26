@@ -90,4 +90,28 @@ router.patch("/:id", async (req, res) => {
   res.json(result.rows[0]);
 });
 
+router.delete("/:id", async (req, res) => {
+  const id = String(req.params.id);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const existing = await client.query(`SELECT * FROM damaged_products WHERE id=$1 AND branch_id=$2`, [id, req.user!.branchId]);
+    if (!existing.rows[0]) return res.status(404).json({ error: "Not found" });
+
+    await client.query(
+      `UPDATE inventory SET current_stock = current_stock + $1, updated_by=$2, updated_at=NOW() WHERE product_id=$3`,
+      [existing.rows[0].quantity, req.user!.id, existing.rows[0].product_id]
+    );
+    await client.query(`DELETE FROM damaged_products WHERE id=$1`, [id]);
+    await client.query("COMMIT");
+    await logAudit(req, "damaged_product_deleted", "damaged_product", id);
+    res.json({ success: true });
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+});
+
 export default router;

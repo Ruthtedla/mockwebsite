@@ -18,8 +18,7 @@ export function Home() {
           </h1>
           <p className="mt-2 text-lg text-emerald-200">እስከ መጨረሻው ጠብታ የሚያጣጥሙት</p>
           <p className="mt-6 max-w-xl text-lg text-stone-200">
-            Natural &amp; farm fresh milk from Ethiopian pastures. Premium yogurt, butter, and ayib 
-            delivered to your shop or doorstep.
+            Natural &amp; farm fresh milk from Ethiopian pastures. Premium yogurt, butter, and ayib delivered to your shop or doorstep.
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
             <Link to="/shop"><Button size="lg" className="bg-amber-500 hover:bg-amber-600">Order Now</Button></Link>
@@ -33,7 +32,7 @@ export function Home() {
         <div className="mt-10 grid gap-8 md:grid-cols-3">
           {[
             { icon: Leaf, title: "Farm Fresh", desc: "Milk collected daily from trusted local farmers across Debre Zeit, Bishoftu, and Modjo." },
-            { icon: Droplets, title: "Pure Quality", desc: "No compromises fresh 500ml milk pouches and creamy yogurt in Mango, Strawberry, and Blueberry." },
+            { icon: Droplets, title: "Pure Quality", desc: "No compromises — fresh 500ml milk pouches and creamy yogurt in Mango, Strawberry, and Blueberry." },
             { icon: Truck, title: "Reliable Delivery", desc: "Serving shops and distributors across Addis Ababa with consistent supply you can count on." },
           ].map(({ icon: Icon, title, desc }) => (
             <div key={title} className="rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-sm">
@@ -43,7 +42,7 @@ export function Home() {
               <h3 className="mt-4 font-semibold">{title}</h3>
               <p className="mt-2 text-sm text-stone-600">{desc}</p>
             </div>
-          
+            
           ))}
         </div>
       </section>

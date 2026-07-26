@@ -11,7 +11,12 @@ router.use(authenticate, requireModule("sales"));
 
 router.get("/", async (req, res) => {
   const result = await query(
-    `SELECT s.*, c.customer_name FROM sales s
+    `SELECT s.*, c.customer_name,
+       (SELECT STRING_AGG(p.product_name, ', ' ORDER BY p.product_name)
+        FROM sale_items si JOIN products p ON p.id = si.product_id WHERE si.sale_id = s.id) AS product_names,
+       (SELECT STRING_AGG(si.quantity::text, ', ' ORDER BY p.product_name)
+        FROM sale_items si JOIN products p ON p.id = si.product_id WHERE si.sale_id = s.id) AS quantities
+     FROM sales s
      JOIN customers c ON c.id = s.customer_id
      WHERE s.branch_id=$1 ORDER BY s.sale_date DESC LIMIT 100`,
     [req.user!.branchId]
@@ -132,6 +137,120 @@ router.post("/payments", async (req, res) => {
     await client.query("COMMIT");
     await logAudit(req, "customer_payment_created", "customer_payment", payment.rows[0].id);
     res.status(201).json(payment.rows[0]);
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+});
+
+router.patch("/:id", async (req, res) => {
+  const schema = z.object({
+    saleDate: z.string().optional(),
+    orderNumber: z.string().min(2).optional(),
+    amountPaid: z.number().nonnegative().optional(),
+    items: z.array(z.object({
+      id: z.string().uuid(),
+      quantity: z.number().positive(),
+      sellingPrice: z.number().nonnegative().optional(),
+    })).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+
+  const id = String(req.params.id);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const sale = await client.query(`SELECT * FROM sales WHERE id=$1 AND branch_id=$2 FOR UPDATE`, [id, req.user!.branchId]);
+    if (!sale.rows[0]) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Not found" });
+    }
+
+    if (parsed.data.items?.length) {
+      for (const item of parsed.data.items) {
+        const existing = await client.query(`SELECT * FROM sale_items WHERE id=$1 AND sale_id=$2`, [item.id, id]);
+        if (!existing.rows[0]) throw new Error("Sale item not found");
+
+        const oldQty = Number(existing.rows[0].quantity);
+        const newQty = item.quantity;
+        const qtyDelta = newQty - oldQty;
+        const sellingPrice = item.sellingPrice ?? Number(existing.rows[0].selling_price);
+        const lineTotal = roundMoney(newQty * sellingPrice);
+
+        if (qtyDelta !== 0) {
+          const inv = await client.query(
+            `SELECT current_stock FROM inventory WHERE product_id=$1 AND branch_id=$2 FOR UPDATE`,
+            [existing.rows[0].product_id, req.user!.branchId]
+          );
+          if (!inv.rows[0]) throw new Error("Product not in inventory");
+          const newStock = Number(inv.rows[0].current_stock) - qtyDelta;
+          if (newStock < 0) throw new Error("Insufficient stock for updated quantity");
+
+          await client.query(
+            `UPDATE inventory SET current_stock=$1, updated_by=$2, updated_at=NOW() WHERE product_id=$3 AND branch_id=$4`,
+            [newStock, req.user!.id, existing.rows[0].product_id, req.user!.branchId]
+          );
+          await client.query(
+            `INSERT INTO inventory_movements (branch_id, product_id, movement_type, quantity, reference_type, reference_id, created_by)
+             VALUES ($1,$2,'adjustment',$3,'sale',$4,$5)`,
+            [req.user!.branchId, existing.rows[0].product_id, -qtyDelta, id, req.user!.id]
+          );
+        }
+
+        await client.query(
+          `UPDATE sale_items SET quantity=$1, selling_price=$2, line_total=$3 WHERE id=$4`,
+          [newQty, sellingPrice, lineTotal, item.id]
+        );
+      }
+    }
+
+    const itemsTotal = await client.query(`SELECT COALESCE(SUM(line_total), 0) AS total FROM sale_items WHERE sale_id=$1`, [id]);
+    const totalAmount = roundMoney(Number(itemsTotal.rows[0].total));
+    const amountPaid = parsed.data.amountPaid ?? Number(sale.rows[0].amount_paid);
+    const paymentStatus = computePaymentStatus(totalAmount, amountPaid);
+
+    const result = await client.query(
+      `UPDATE sales SET sale_date=COALESCE($1,sale_date), order_number=COALESCE($2,order_number),
+       total_amount=$3, amount_paid=$4, payment_status=$5, updated_at=NOW() WHERE id=$6 RETURNING *`,
+      [parsed.data.saleDate ?? null, parsed.data.orderNumber ?? null, totalAmount, amountPaid, paymentStatus, id]
+    );
+
+    await client.query("COMMIT");
+    await logAudit(req, "sale_updated", "sale", id);
+    void checkLowStockNotifications(req.user!.branchId).catch(console.error);
+    res.json(result.rows[0]);
+  } catch (err: unknown) {
+    await client.query("ROLLBACK");
+    res.status(400).json({ error: err instanceof Error ? err.message : "Update failed" });
+  } finally {
+    client.release();
+  }
+});
+
+router.delete("/:id", async (req, res) => {
+  const id = String(req.params.id);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const sale = await client.query(`SELECT * FROM sales WHERE id=$1 AND branch_id=$2`, [id, req.user!.branchId]);
+    if (!sale.rows[0]) return res.status(404).json({ error: "Not found" });
+
+    const items = await client.query(`SELECT * FROM sale_items WHERE sale_id=$1`, [id]);
+    for (const item of items.rows) {
+      await client.query(
+        `UPDATE inventory SET current_stock = current_stock + $1, updated_by=$2, updated_at=NOW() WHERE product_id=$3 AND branch_id=$4`,
+        [item.quantity, req.user!.id, item.product_id, req.user!.branchId]
+      );
+    }
+    await client.query(`DELETE FROM customer_payments WHERE sale_id=$1`, [id]);
+    await client.query(`DELETE FROM sale_items WHERE sale_id=$1`, [id]);
+    await client.query(`DELETE FROM sales WHERE id=$1`, [id]);
+    await client.query("COMMIT");
+    await logAudit(req, "sale_deleted", "sale", id);
+    res.json({ success: true });
   } catch (e) {
     await client.query("ROLLBACK");
     throw e;

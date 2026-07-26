@@ -132,6 +132,26 @@ router.post("/", requireModule("farmers"), async (req, res) => {
   res.status(201).json(result.rows[0]);
 });
 
+router.patch("/:id", requireModule("farmers"), async (req, res) => {
+  const schema = z.object({
+    farmerName: z.string().min(2).optional(),
+    phone: z.string().optional(),
+    address: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+
+  const id = String(req.params.id);
+  const result = await query(
+    `UPDATE farmers SET farmer_name=COALESCE($1,farmer_name), phone=COALESCE($2,phone), address=COALESCE($3,address), updated_by=$4, updated_at=NOW()
+     WHERE id=$5 AND branch_id=$6 AND is_active=true RETURNING *`,
+    [parsed.data.farmerName ?? null, parsed.data.phone ?? null, parsed.data.address ?? null, req.user!.id, id, req.user!.branchId]
+  );
+  if (!result.rows[0]) return res.status(404).json({ error: "Farmer not found" });
+  await logAudit(req, "farmer_updated", "farmer", id);
+  res.json(result.rows[0]);
+});
+
 router.delete("/:id", requireOwner, async (req, res) => {
   const id = String(req.params.id);
   await query(`UPDATE farmers SET is_active=false, updated_by=$1 WHERE id=$2 AND branch_id=$3`, [req.user!.id, id, req.user!.branchId]);

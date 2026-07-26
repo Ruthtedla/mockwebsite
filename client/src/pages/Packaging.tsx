@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { PageHeader, Card, Field, Input, Button, Table } from "@/components/ui";
+import { RowActions } from "@/components/RowActions";
 
 export function Packaging() {
   const now = new Date();
@@ -12,12 +13,53 @@ export function Packaging() {
     yogurtCupCost: "",
     totalMilkUnitsProduced: "",
   });
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({
+    month: 1,
+    year: now.getFullYear(),
+    plasticWrapCost: "",
+    yogurtCupCost: "",
+    totalMilkUnitsProduced: "",
+  });
 
   const load = () => api<Record<string, unknown>[]>("/packaging").then(setRecords);
   useEffect(() => { load(); }, []);
 
   const total = Number(form.plasticWrapCost || 0) + Number(form.yogurtCupCost || 0);
   const perUnit = form.totalMilkUnitsProduced ? (total / Number(form.totalMilkUnitsProduced)).toFixed(4) : "0";
+
+  const openEdit = (r: Record<string, unknown>) => {
+    setEditId(r.id as string);
+    setEditForm({
+      month: Number(r.month),
+      year: Number(r.year),
+      plasticWrapCost: String(r.plastic_wrap_cost),
+      yogurtCupCost: String(r.yogurt_cup_cost),
+      totalMilkUnitsProduced: String(r.total_milk_units_produced),
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editId) return;
+    await api(`/packaging/${editId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        month: Number(editForm.month),
+        year: Number(editForm.year),
+        plasticWrapCost: Number(editForm.plasticWrapCost),
+        yogurtCupCost: Number(editForm.yogurtCupCost),
+        totalMilkUnitsProduced: Number(editForm.totalMilkUnitsProduced),
+      }),
+    });
+    setEditId(null);
+    load();
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Remove this packaging record?")) return;
+    await api(`/packaging/${id}`, { method: "DELETE" });
+    load();
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +75,9 @@ export function Packaging() {
     });
     load();
   };
+
+  const editTotal = Number(editForm.plasticWrapCost || 0) + Number(editForm.yogurtCupCost || 0);
+  const editPerUnit = editForm.totalMilkUnitsProduced ? (editTotal / Number(editForm.totalMilkUnitsProduced)).toFixed(4) : "0";
 
   return (
     <div>
@@ -54,8 +99,38 @@ export function Packaging() {
         </form>
       </Card>
       <Card>
-        <Table headers={["Month/Year", "Plastic Wrap", "Yogurt Cups", "Milk Units", "Cost/Unit"]} rows={records.map((r) => [`${r.month}/${r.year}`, String(r.plastic_wrap_cost), String(r.yogurt_cup_cost), String(r.total_milk_units_produced), Number(r.packaging_cost_per_unit).toFixed(4)])} />
+        <Table
+          headers={["Month/Year", "Plastic Wrap", "Yogurt Cups", "Milk Units", "Cost/Unit", "Actions"]}
+          rows={records.map((r) => [
+            `${r.month}/${r.year}`,
+            String(r.plastic_wrap_cost),
+            String(r.yogurt_cup_cost),
+            String(r.total_milk_units_produced),
+            Number(r.packaging_cost_per_unit).toFixed(4),
+            <RowActions key={`act-${r.id}`} onEdit={() => openEdit(r)} onDelete={() => remove(r.id as string)} />,
+          ])}
+        />
       </Card>
+
+      {editId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md">
+            <h3 className="mb-4 font-bold">Edit Packaging Record</h3>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Month"><Input type="number" min={1} max={12} value={editForm.month} onChange={(e) => setEditForm({ ...editForm, month: Number(e.target.value) })} /></Field>
+              <Field label="Year"><Input type="number" value={editForm.year} onChange={(e) => setEditForm({ ...editForm, year: Number(e.target.value) })} /></Field>
+            </div>
+            <Field label="Plastic Wrap Cost"><Input type="number" value={editForm.plasticWrapCost} onChange={(e) => setEditForm({ ...editForm, plasticWrapCost: e.target.value })} /></Field>
+            <Field label="Yogurt Cup Cost"><Input type="number" value={editForm.yogurtCupCost} onChange={(e) => setEditForm({ ...editForm, yogurtCupCost: e.target.value })} /></Field>
+            <Field label="Milk Units"><Input type="number" value={editForm.totalMilkUnitsProduced} onChange={(e) => setEditForm({ ...editForm, totalMilkUnitsProduced: e.target.value })} /></Field>
+            <p className="mb-4 text-sm text-stone-500">Cost per unit: {editPerUnit} ETB</p>
+            <div className="flex gap-2">
+              <Button onClick={saveEdit}>Save</Button>
+              <Button variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

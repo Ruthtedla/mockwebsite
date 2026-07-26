@@ -19,6 +19,7 @@ import employeeRoutes from "./routes/employees.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import reportRoutes from "./routes/reports.js";
 import uploadRoutes from "./routes/upload.js";
+import milkCollectionRoutes from "./routes/milk-collections.js";
 import notificationRoutes from "./routes/notifications.js";
 import publicRoutes from "./routes/public.js";
 
@@ -50,6 +51,7 @@ app.use("/api/employees", employeeRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/upload", uploadRoutes);
+app.use("/api/milk-collections", milkCollectionRoutes);
 app.use("/api/notifications", notificationRoutes);
 
 // Serve React app in production

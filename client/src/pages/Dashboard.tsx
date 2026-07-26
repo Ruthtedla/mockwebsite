@@ -21,10 +21,10 @@ export function Dashboard() {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-800">
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
         <p className="font-semibold">Could not load dashboard</p>
         <p className="mt-2 text-sm">{error}</p>
-        <p className="mt-3 text-sm">Try running <code className="rounded bg-red-100 px-1">npm run db:migrate</code> in the project folder, then refresh.</p>
+        <p className="mt-3 text-sm">Try running <code className="rounded bg-red-100 px-1 dark:bg-red-900/50">npm run db:migrate</code> in the project folder, then refresh.</p>
       </div>
     );
   }
@@ -35,13 +35,13 @@ export function Dashboard() {
     <div>
       <PageHeader title="Owner Dashboard" subtitle="Today's and monthly business overview" />
 
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Key Metrics — This Month</h2>
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Key Metrics — This Month</h2>
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label="Milk Purchased" value={`${data.kpis.totalMilkPurchasedMonth.toFixed(0)} L`} />
-        <StatCard label="Sales Revenue" value={fmt(data.kpis.totalSalesRevenueMonth)} accent="text-emerald-700" />
-        <StatCard label="Owed to Farmers" value={fmt(data.kpis.totalOwedToFarmers)} accent="text-amber-600" />
-        <StatCard label="Customer Outstanding" value={fmt(data.kpis.totalCustomerOutstanding)} accent="text-sky-600" />
-        <StatCard label="Net Profit" value={fmt(data.kpis.netProfitMonth)} accent={data.kpis.netProfitMonth >= 0 ? "text-emerald-700" : "text-red-600"} />
+        <StatCard label="Sales Revenue" value={fmt(data.kpis.totalSalesRevenueMonth)} accent="text-emerald-700 dark:text-emerald-400" />
+        <StatCard label="Owed to Farmers" value={fmt(data.kpis.totalOwedToFarmers)} accent="text-amber-600 dark:text-amber-400" />
+        <StatCard label="Customer Outstanding" value={fmt(data.kpis.totalCustomerOutstanding)} accent="text-sky-600 dark:text-sky-400" />
+        <StatCard label="Net Profit" value={fmt(data.kpis.netProfitMonth)} accent={data.kpis.netProfitMonth >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"} />
       </div>
 
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -61,14 +61,14 @@ export function Dashboard() {
         <Card className="mb-8 border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30">
           <div className="mb-4 flex items-center justify-between">
             <h3 className="font-semibold text-amber-900 dark:text-amber-200">Salary Reminders</h3>
-            <Link to="/app/employees" className="text-sm font-medium text-emerald-700 hover:underline">Manage employees →</Link>
+            <Link to="/app/employees" className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">Manage employees →</Link>
           </div>
           <div className="space-y-3">
             {(data.salaryReminders ?? []).map((r) => (
               <div key={r.employeeId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white p-3 dark:border-amber-800 dark:bg-stone-900">
                 <div>
                   <p className="font-medium">{r.fullName}</p>
-                  <p className="text-sm text-stone-500">{fmt(r.salary)} · Due {r.dueDate}</p>
+                  <p className="text-sm text-stone-500 dark:text-stone-400">{fmt(r.salary)} · Due {r.dueDate}</p>
                 </div>
                 <Badge color={r.urgency === "overdue" ? "red" : r.urgency === "tomorrow" ? "yellow" : "blue"}>
                   {r.daysUntil < 0 ? `${Math.abs(r.daysUntil)} days overdue` : r.daysUntil === 0 ? "Due today" : r.daysUntil === 1 ? "Due tomorrow" : `Due in ${r.daysUntil} days`}
@@ -114,7 +114,7 @@ export function Dashboard() {
           {data.stock.map((s) => (
             <div key={s.product_name} className="rounded-lg border border-stone-200 p-3 dark:border-stone-700">
               <p className="font-medium">{s.product_name}</p>
-              <p className="text-lg font-bold text-emerald-700">{s.current_stock} {s.unit}</p>
+              <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400">{s.current_stock} {s.unit}</p>
             </div>
           ))}
         </div>

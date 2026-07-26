@@ -1,19 +1,44 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { PageHeader, Card, Field, Input, Button, Table, Badge } from "@/components/ui";
 import { FarmerStatement } from "@/components/FarmerStatement";
+import { RowActions } from "@/components/RowActions";
 import { fmtCurrency, paymentBadge } from "@/utils/format";
 import { FileText } from "lucide-react";
 
 export function Farmers() {
+  const { isOwner } = useAuth();
   const [farmers, setFarmers] = useState<Record<string, unknown>[]>([]);
   const [form, setForm] = useState({ farmerName: "", phone: "", address: "" });
   const [payForm, setPayForm] = useState({ farmerId: "", paymentDate: new Date().toISOString().slice(0, 10), amount: "", notes: "" });
   const [msg, setMsg] = useState("");
   const [statementId, setStatementId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ farmerName: "", phone: "", address: "" });
 
   const load = () => api<Record<string, unknown>[]>("/farmers").then(setFarmers);
   useEffect(() => { load(); }, []);
+
+  const openEdit = (f: Record<string, unknown>) => {
+    setEditId(f.id as string);
+    setEditForm({ farmerName: f.farmer_name as string, phone: (f.phone as string) || "", address: (f.address as string) || "" });
+  };
+
+  const saveEdit = async () => {
+    if (!editId) return;
+    await api(`/farmers/${editId}`, { method: "PATCH", body: JSON.stringify(editForm) });
+    setEditId(null);
+    setMsg("Farmer updated");
+    load();
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Remove this farmer?")) return;
+    await api(`/farmers/${id}`, { method: "DELETE" });
+    setMsg("Farmer removed");
+    load();
+  };
 
   const addFarmer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +91,7 @@ export function Farmers() {
       <Card className="mt-6">
         <h3 className="mb-4 font-semibold">Farmer Balances</h3>
         <Table
-          headers={["Name", "Phone", "Liters", "Owed", "Paid", "Balance", "Status", ""]}
+          headers={["Name", "Phone", "Liters", "Owed", "Paid", "Balance", "Status", "Actions"]}
           rows={farmers.map((f) => [
             f.farmer_name as string,
             (f.phone as string) || "—",
@@ -74,13 +99,29 @@ export function Farmers() {
             fmtCurrency(Number(f.totalOwed ?? 0)),
             fmtCurrency(Number(f.totalPaid ?? 0)),
             fmtCurrency(Number(f.balance ?? 0)),
-            <Badge key={`badge-${f.id as string}`} color={paymentBadge(f.paymentStatus as string)}>{f.paymentStatus as string}</Badge>,
-            <Button key={`stmt-${f.id as string}`} size="sm" variant="secondary" onClick={() => setStatementId(f.id as string)}>
-              <FileText className="h-4 w-4" /> Statement
-            </Button>,
+            <Badge key={`badge-${f.id}`} color={paymentBadge(f.paymentStatus as string)}>{f.paymentStatus as string}</Badge>,
+            <div key={`act-${f.id}`} className="flex flex-wrap items-center gap-1">
+              <Button size="sm" variant="ghost" onClick={() => setStatementId(f.id as string)}><FileText className="h-4 w-4" /></Button>
+              <RowActions onEdit={() => openEdit(f)} onDelete={isOwner ? () => remove(f.id as string) : undefined} showDelete={isOwner} />
+            </div>,
           ])}
         />
       </Card>
+
+      {editId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md">
+            <h3 className="mb-4 font-bold">Edit Farmer</h3>
+            <Field label="Name"><Input value={editForm.farmerName} onChange={(e) => setEditForm({ ...editForm, farmerName: e.target.value })} /></Field>
+            <Field label="Phone"><Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} /></Field>
+            <Field label="Address"><Input value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} /></Field>
+            <div className="mt-4 flex gap-2">
+              <Button onClick={saveEdit}>Save</Button>
+              <Button variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+            </div>
+          </Card>
+        </div>
+      )}
 
       {statementId && <FarmerStatement farmerId={statementId} onClose={() => setStatementId(null)} />}
     </div>

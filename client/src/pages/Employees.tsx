@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { PageHeader, Card, Field, Input, Button, Table, Badge } from "@/components/ui";
+import { RowActions } from "@/components/RowActions";
 import { fmtCurrency, today } from "@/utils/format";
 
 type Activity = {
@@ -15,6 +16,8 @@ export function Employees() {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [payId, setPayId] = useState<string | null>(null);
   const [payForm, setPayForm] = useState({ salaryPaymentStatus: "unpaid" as "paid" | "unpaid", salaryPaidDate: today(), salary: "" });
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ fullName: "", phone: "", salary: "", email: "", position: "", hireDate: "" });
 
   const load = () => api<Record<string, unknown>[]>("/employees").then(setEmployees);
   useEffect(() => { load(); }, []);
@@ -23,6 +26,37 @@ export function Employees() {
     setActivityId(id);
     const data = await api<Activity>(`/employees/${id}/activity`);
     setActivity(data);
+  };
+
+  const openEdit = (e: Record<string, unknown>) => {
+    setEditId(e.id as string);
+    setEditForm({
+      fullName: e.full_name as string,
+      phone: (e.phone as string) || "",
+      salary: e.salary != null ? String(e.salary) : "",
+      email: (e.email as string) || "",
+      position: (e.position as string) || "",
+      hireDate: (e.hire_date as string) || "",
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editId) return;
+    await api(`/employees/${editId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        ...editForm,
+        salary: editForm.salary ? Number(editForm.salary) : undefined,
+      }),
+    });
+    setEditId(null);
+    load();
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Remove this employee?")) return;
+    await api(`/employees/${id}`, { method: "DELETE" });
+    load();
   };
 
   const openPay = (e: Record<string, unknown>) => {
@@ -82,22 +116,41 @@ export function Employees() {
         </Card>
         <Card className="lg:col-span-2">
           <Table
-            headers={["Name", "Phone", "Salary", "Pay Status", "Paid On", "Position", ""]}
-            rows={employees.map((e) => [
+            headers={["Name", "Phone", "Salary", "Pay Status", "Paid On", "Position", "Actions"]}
+            rows={employees.filter((e) => e.status !== "inactive").map((e) => [
               e.full_name as string,
               (e.phone as string) || "—",
               e.salary != null ? fmtCurrency(Number(e.salary)) : "—",
               <Badge key={`pay-${e.id}`} color={salaryBadge(e.salary_payment_status as string)}>{(e.salary_payment_status as string) || "unpaid"}</Badge>,
               (e.salary_paid_date as string) || "—",
               (e.position as string) || "—",
-              <div key={`act-${e.id}`} className="flex gap-1">
+              <div key={`act-${e.id}`} className="flex flex-wrap items-center gap-1">
                 <Button size="sm" variant="secondary" onClick={() => openPay(e)}>Salary</Button>
                 <Button size="sm" variant="ghost" onClick={() => viewActivity(e.id as string)}>Activity</Button>
+                <RowActions onEdit={() => openEdit(e)} onDelete={() => remove(e.id as string)} />
               </div>,
             ])}
           />
         </Card>
       </div>
+
+      {editId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md">
+            <h3 className="mb-4 font-bold">Edit Employee</h3>
+            <Field label="Full Name"><Input value={editForm.fullName} onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} /></Field>
+            <Field label="Phone"><Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} /></Field>
+            <Field label="Salary (ETB)"><Input type="number" value={editForm.salary} onChange={(e) => setEditForm({ ...editForm, salary: e.target.value })} /></Field>
+            <Field label="Email"><Input value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} /></Field>
+            <Field label="Position"><Input value={editForm.position} onChange={(e) => setEditForm({ ...editForm, position: e.target.value })} /></Field>
+            <Field label="Hire Date"><Input type="date" value={editForm.hireDate} onChange={(e) => setEditForm({ ...editForm, hireDate: e.target.value })} /></Field>
+            <div className="mt-4 flex gap-2">
+              <Button onClick={saveEdit}>Save</Button>
+              <Button variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+            </div>
+          </Card>
+        </div>
+      )}
 
       {payId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

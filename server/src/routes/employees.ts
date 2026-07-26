@@ -51,6 +51,11 @@ router.post("/", async (req, res) => {
 
 router.patch("/:id", async (req, res) => {
   const schema = z.object({
+    fullName: z.string().min(2).optional(),
+    phone: z.string().optional(),
+    email: z.string().email().optional().or(z.literal("")),
+    position: z.string().optional(),
+    hireDate: z.string().optional(),
     salary: z.number().nonnegative().optional(),
     salaryPaymentStatus: z.enum(["paid", "unpaid"]).optional(),
     salaryPaidDate: z.string().nullable().optional(),
@@ -62,23 +67,43 @@ router.patch("/:id", async (req, res) => {
   const existing = await query(`SELECT * FROM employees WHERE id=$1 AND branch_id=$2`, [id, req.user!.branchId]);
   if (!existing.rows[0]) return res.status(404).json({ error: "Employee not found" });
 
-  const salary = parsed.data.salary ?? existing.rows[0].salary;
   let status = parsed.data.salaryPaymentStatus ?? existing.rows[0].salary_payment_status;
   let paidDate = parsed.data.salaryPaidDate !== undefined ? parsed.data.salaryPaidDate : existing.rows[0].salary_paid_date;
-
   if (parsed.data.salaryPaymentStatus === "paid" && paidDate === null && parsed.data.salaryPaidDate === undefined) {
     paidDate = new Date().toISOString().slice(0, 10);
   }
-  if (status === "unpaid") paidDate = null;
+  if (status === "unpaid" && parsed.data.salaryPaymentStatus === "unpaid") paidDate = null;
 
   const result = await query(
-    `UPDATE employees SET salary=$1, salary_payment_status=$2, salary_paid_date=$3, updated_by=$4, updated_at=NOW()
-     WHERE id=$5 AND branch_id=$6 RETURNING *`,
-    [salary, status, paidDate, req.user!.id, id, req.user!.branchId]
+    `UPDATE employees SET
+       full_name=COALESCE($1,full_name), phone=COALESCE($2,phone), email=COALESCE($3,email),
+       position=COALESCE($4,position), hire_date=COALESCE($5,hire_date), salary=COALESCE($6,salary),
+       salary_payment_status=$7, salary_paid_date=$8, updated_by=$9, updated_at=NOW()
+     WHERE id=$10 AND branch_id=$11 RETURNING *`,
+    [
+      parsed.data.fullName ?? null,
+      parsed.data.phone ?? null,
+      parsed.data.email || null,
+      parsed.data.position ?? null,
+      parsed.data.hireDate ?? null,
+      parsed.data.salary ?? null,
+      status,
+      paidDate,
+      req.user!.id,
+      id,
+      req.user!.branchId,
+    ]
   );
-  await logAudit(req, "employee_salary_updated", "employee", id, { salary, status, paidDate });
+  await logAudit(req, "employee_updated", "employee", id);
   void checkSalaryReminderNotifications(req.user!.branchId).catch(console.error);
   res.json(result.rows[0]);
+});
+
+router.delete("/:id", async (req, res) => {
+  const id = String(req.params.id);
+  await query(`UPDATE employees SET status='inactive', updated_by=$1, updated_at=NOW() WHERE id=$2 AND branch_id=$3`, [req.user!.id, id, req.user!.branchId]);
+  await logAudit(req, "employee_deactivated", "employee", id);
+  res.json({ success: true });
 });
 
 router.get("/:id/activity", async (req, res) => {

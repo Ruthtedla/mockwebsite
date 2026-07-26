@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
-import { PageHeader, Card, Field, Button, Table, Alert } from "@/components/ui";
+import { PageHeader, Card, Field, Input, Button, Table, Alert } from "@/components/ui";
 
 export function Inventory() {
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
@@ -45,7 +45,7 @@ export function Inventory() {
               <option value="remove">Remove Stock</option>
             </select>
           </Field>
-          <Field label="Quantity"><input className="w-full rounded-lg border px-4 py-3" type="number" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} required /></Field>
+          <Field label="Quantity"><Input type="number" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} required /></Field>
           <Button type="submit" size="lg" className="w-full">{form.action === "add" ? "Add Stock" : "Remove Stock"}</Button>
         </form>
       </Card>

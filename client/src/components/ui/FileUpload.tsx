@@ -32,13 +32,13 @@ export function FileUpload({ onUploaded, label = "Upload photo" }: { onUploaded:
 
   return (
     <div>
-      <label className="flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed border-stone-300 p-4 hover:border-emerald-500 dark:border-stone-600">
-        <Upload className="mb-2 h-6 w-6 text-stone-400" />
-        <span className="text-sm text-stone-500">{uploading ? "Uploading..." : label}</span>
+      <label className="flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed border-stone-300 p-4 hover:border-emerald-500 dark:border-stone-600 dark:hover:border-emerald-500">
+        <Upload className="mb-2 h-6 w-6 text-stone-400 dark:text-stone-500" />
+        <span className="text-sm text-stone-500 dark:text-stone-400">{uploading ? "Uploading..." : label}</span>
         <input type="file" accept="image/*,.pdf" className="hidden" onChange={handleFile} disabled={uploading} />
       </label>
       {preview && (
-        <p className="mt-2 text-xs text-emerald-600">
+        <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400">
           Uploaded: <a href={preview} target="_blank" rel="noreferrer" className="underline">{preview}</a>
         </p>
       )}

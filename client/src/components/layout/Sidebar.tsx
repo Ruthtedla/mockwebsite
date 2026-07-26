@@ -45,7 +45,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <BrandLogo variant="sidebar" />
           <div className="min-w-0">
             <p className="truncate font-bold text-stone-900 dark:text-white">Maleda Dairy</p>
-            <p className="truncate text-xs text-stone-500">{user?.fullName}</p>
+            <p className="truncate text-xs text-stone-500 dark:text-stone-400">{user?.fullName}</p>
           </div>
         </div>
       </div>

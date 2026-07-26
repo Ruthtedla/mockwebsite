@@ -3,18 +3,56 @@ import { api } from "@/api/client";
 import { PageHeader, Card, Field, Input, Button, Table } from "@/components/ui";
 import { FileUpload } from "@/components/ui/FileUpload";
 import { FileLink } from "@/components/ui/FileLink";
+import { RowActions } from "@/components/RowActions";
 import { today } from "@/utils/format";
 
 export function ReturnedMilk() {
   const [records, setRecords] = useState<Record<string, unknown>[]>([]);
   const [customers, setCustomers] = useState<{ id: string; customer_name: string }[]>([]);
   const [form, setForm] = useState({ customerId: "", customerName: "", returnDate: today(), litersReturned: "", reason: "", notes: "", photoUrl: "" });
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ customerName: "", returnDate: today(), litersReturned: "", reason: "", notes: "", photoUrl: "" });
 
   const load = () => api<Record<string, unknown>[]>("/returned-milk").then(setRecords);
   useEffect(() => {
     load();
     api<{ id: string; customer_name: string }[]>("/customers").then(setCustomers);
   }, []);
+
+  const openEdit = (r: Record<string, unknown>) => {
+    setEditId(r.id as string);
+    setEditForm({
+      customerName: r.customer_name as string,
+      returnDate: r.return_date as string,
+      litersReturned: String(r.liters_returned),
+      reason: (r.reason as string) || "",
+      notes: (r.notes as string) || "",
+      photoUrl: (r.photo_url as string) || "",
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editId) return;
+    await api(`/returned-milk/${editId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        customerName: editForm.customerName,
+        returnDate: editForm.returnDate,
+        litersReturned: Number(editForm.litersReturned),
+        reason: editForm.reason,
+        notes: editForm.notes,
+        photoUrl: editForm.photoUrl || undefined,
+      }),
+    });
+    setEditId(null);
+    load();
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Remove this return record?")) return;
+    await api(`/returned-milk/${id}`, { method: "DELETE" });
+    load();
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,9 +89,37 @@ export function ReturnedMilk() {
           </form>
         </Card>
         <Card className="lg:col-span-2">
-          <Table headers={["Date", "Customer", "Liters", "Reason", "Photo"]} rows={records.map((r) => [r.return_date as string, r.customer_name as string, String(r.liters_returned), (r.reason as string) || "—", <FileLink key={`p-${r.id}`} url={r.photo_url as string} />])} />
+          <Table
+            headers={["Date", "Customer", "Liters", "Reason", "Photo", "Actions"]}
+            rows={records.map((r) => [
+              r.return_date as string,
+              r.customer_name as string,
+              String(r.liters_returned),
+              (r.reason as string) || "—",
+              <FileLink key={`p-${r.id}`} url={r.photo_url as string} />,
+              <RowActions key={`act-${r.id}`} onEdit={() => openEdit(r)} onDelete={() => remove(r.id as string)} />,
+            ])}
+          />
         </Card>
       </div>
+
+      {editId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md">
+            <h3 className="mb-4 font-bold">Edit Return Record</h3>
+            <Field label="Customer Name"><Input value={editForm.customerName} onChange={(e) => setEditForm({ ...editForm, customerName: e.target.value })} /></Field>
+            <Field label="Date"><Input type="date" value={editForm.returnDate} onChange={(e) => setEditForm({ ...editForm, returnDate: e.target.value })} /></Field>
+            <Field label="Liters"><Input type="number" step="0.1" value={editForm.litersReturned} onChange={(e) => setEditForm({ ...editForm, litersReturned: e.target.value })} /></Field>
+            <Field label="Reason"><Input value={editForm.reason} onChange={(e) => setEditForm({ ...editForm, reason: e.target.value })} /></Field>
+            <Field label="Notes"><Input value={editForm.notes} onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} /></Field>
+            <Field label="Photo"><FileUpload label="Upload photo" onUploaded={(url) => setEditForm({ ...editForm, photoUrl: url })} /></Field>
+            <div className="mt-4 flex gap-2">
+              <Button onClick={saveEdit}>Save</Button>
+              <Button variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

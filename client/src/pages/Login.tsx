@@ -28,7 +28,7 @@ export function Login() {
   };
 
   return (
-    <div className="flex min-h-screen bg-stone-100 dark:bg-stone-950">
+    <div className="flex min-h-screen bg-stone-100 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <div className="relative hidden w-1/2 lg:block">
         <BrandLogo variant="hero" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
@@ -49,17 +49,17 @@ export function Login() {
               <BrandLogo variant="sidebar" className="h-14 w-14" />
               <div>
                 <h1 className="text-xl font-bold text-emerald-800 dark:text-emerald-400">Maleda Dairy</h1>
-                <p className="text-sm text-stone-500">Management System</p>
+                <p className="text-sm text-stone-500 dark:text-stone-400">Management System</p>
               </div>
             </div>
-            {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
             <form onSubmit={handleSubmit}>
               <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
               <Field label="Password"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
               <Button type="submit" size="lg" className="mt-2 w-full" disabled={loading}>{loading ? "Signing in..." : "Sign In"}</Button>
             </form>
-            <p className="mt-4 text-center text-xs text-stone-400">Demo: owner@maleda.et / password123</p>
-            <p className="mt-2 text-center text-sm"><Link to="/" className="text-emerald-600 hover:underline">← Back to website</Link></p>
+            <p className="mt-4 text-center text-xs text-stone-400 dark:text-stone-500">Demo: owner@maleda.et / password123</p>
+            <p className="mt-2 text-center text-sm"><Link to="/" className="text-emerald-600 hover:underline dark:text-emerald-400">← Back to website</Link></p>
           </Card>
         </div>
       </div>

@@ -58,4 +58,34 @@ router.post("/", async (req, res) => {
   res.status(201).json(result.rows[0]);
 });
 
+router.patch("/:id", async (req, res) => {
+  const schema = z.object({
+    expenseDate: z.string().optional(),
+    categoryId: z.string().uuid().optional(),
+    description: z.string().optional(),
+    amount: z.number().positive().optional(),
+    receiptUrl: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+
+  const id = String(req.params.id);
+  const result = await query(
+    `UPDATE expenses SET expense_date=COALESCE($1,expense_date), category_id=COALESCE($2,category_id),
+     description=COALESCE($3,description), amount=COALESCE($4,amount), receipt_url=COALESCE($5,receipt_url)
+     WHERE id=$6 AND branch_id=$7 RETURNING *`,
+    [parsed.data.expenseDate ?? null, parsed.data.categoryId ?? null, parsed.data.description ?? null, parsed.data.amount ?? null, parsed.data.receiptUrl ?? null, id, req.user!.branchId]
+  );
+  if (!result.rows[0]) return res.status(404).json({ error: "Not found" });
+  await logAudit(req, "expense_updated", "expense", id);
+  res.json(result.rows[0]);
+});
+
+router.delete("/:id", async (req, res) => {
+  const id = String(req.params.id);
+  await query(`DELETE FROM expenses WHERE id=$1 AND branch_id=$2`, [id, req.user!.branchId]);
+  await logAudit(req, "expense_deleted", "expense", id);
+  res.json({ success: true });
+});
+
 export default router;

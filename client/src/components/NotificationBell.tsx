@@ -42,7 +42,7 @@ export function NotificationBell() {
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="relative rounded-lg border border-stone-200 bg-white p-2 shadow-sm dark:border-stone-700 dark:bg-stone-800"
+        className="relative rounded-lg border border-stone-200 bg-white p-2 text-stone-700 shadow-sm dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
         aria-label="Notifications"
       >
         <Bell className="h-5 w-5" />
@@ -58,7 +58,7 @@ export function NotificationBell() {
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900">
             <div className="flex items-center justify-between border-b border-stone-200 p-3 dark:border-stone-700">
-              <p className="font-semibold">Notifications</p>
+              <p className="font-semibold text-stone-900 dark:text-stone-100">Notifications</p>
               {count > 0 && <Button size="sm" variant="ghost" onClick={markAllRead}>Mark all read</Button>}
             </div>
             <div className="max-h-80 overflow-y-auto">
@@ -71,9 +71,9 @@ export function NotificationBell() {
                     onClick={() => !n.is_read && markRead(n.id)}
                     className={`w-full border-b border-stone-100 p-3 text-left last:border-0 dark:border-stone-800 ${!n.is_read ? "bg-emerald-50 dark:bg-emerald-950/30" : ""}`}
                   >
-                    <p className="text-sm font-medium">{n.title}</p>
-                    <p className="text-xs text-stone-500">{n.message}</p>
-                    <p className="mt-1 text-xs text-stone-400">{new Date(n.created_at).toLocaleString()}</p>
+                    <p className="text-sm font-medium text-stone-900 dark:text-stone-100">{n.title}</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">{n.message}</p>
+                    <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">{new Date(n.created_at).toLocaleString()}</p>
                   </button>
                 ))
               )}

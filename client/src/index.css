@@ -8,8 +8,46 @@
   --color-accent: #f59e0b;
 }
 
-body {
-  font-family: system-ui, -apple-system, sans-serif;
+@layer base {
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    @apply bg-stone-100 text-stone-900 antialiased;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  .dark body {
+    @apply bg-stone-950 text-stone-100;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .dark select,
+  .dark textarea {
+    @apply text-stone-100;
+  }
+
+  .dark select {
+    @apply border-stone-600 bg-stone-800;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    @apply text-stone-500;
+  }
+
+  .dark .recharts-cartesian-axis-tick-value {
+    fill: #a8a29e;
+  }
+
+  .dark .recharts-legend-item-text {
+    color: #d6d3d1 !important;
+  }
+
+  .dark .recharts-cartesian-grid line {
+    stroke: #44403c;
+  }
 }
 
 @media print {

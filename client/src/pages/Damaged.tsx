@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import { PageHeader, Card, Field, Input, Button, Table } from "@/components/ui";
 import { FileUpload } from "@/components/ui/FileUpload";
 import { FileLink } from "@/components/ui/FileLink";
+import { RowActions } from "@/components/RowActions";
 import { fmtCurrency, today } from "@/utils/format";
 
 export function Damaged() {
@@ -10,12 +11,43 @@ export function Damaged() {
   const [products, setProducts] = useState<{ id: string; product_name: string }[]>([]);
   const [form, setForm] = useState({ productId: "", quantity: "", damageDate: today(), reason: "", photoUrl: "" });
   const [error, setError] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ quantity: "", reason: "" });
 
   const load = () => api<Record<string, unknown>[]>("/damaged").then(setRecords);
   useEffect(() => {
     load();
     api<{ id: string; product_name: string }[]>("/products").then(setProducts);
   }, []);
+
+  const openEdit = (r: Record<string, unknown>) => {
+    setEditId(r.id as string);
+    setEditForm({ quantity: String(r.quantity), reason: (r.reason as string) || "" });
+  };
+
+  const saveEdit = async () => {
+    if (!editId) return;
+    try {
+      await api(`/damaged/${editId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ quantity: Number(editForm.quantity), reason: editForm.reason }),
+      });
+      setEditId(null);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed");
+    }
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Remove this damage record? Stock will be restored.")) return;
+    try {
+      await api(`/damaged/${id}`, { method: "DELETE" });
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,9 +85,34 @@ export function Damaged() {
           </form>
         </Card>
         <Card className="lg:col-span-2">
-          <Table headers={["Product", "Qty", "Date", "Reason", "Photo", "Loss"]} rows={records.map((r) => [r.product_name as string, String(r.quantity), r.damage_date as string, (r.reason as string) || "—", <FileLink key={`p-${r.id}`} url={r.photo_url as string} />, fmtCurrency(Number(r.loss_value))])} />
+          <Table
+            headers={["Product", "Qty", "Date", "Reason", "Photo", "Loss", "Actions"]}
+            rows={records.map((r) => [
+              r.product_name as string,
+              String(r.quantity),
+              r.damage_date as string,
+              (r.reason as string) || "—",
+              <FileLink key={`p-${r.id}`} url={r.photo_url as string} />,
+              fmtCurrency(Number(r.loss_value)),
+              <RowActions key={`act-${r.id}`} onEdit={() => openEdit(r)} onDelete={() => remove(r.id as string)} />,
+            ])}
+          />
         </Card>
       </div>
+
+      {editId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md">
+            <h3 className="mb-4 font-bold">Edit Damage Record</h3>
+            <Field label="Quantity"><Input type="number" value={editForm.quantity} onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })} /></Field>
+            <Field label="Reason"><Input value={editForm.reason} onChange={(e) => setEditForm({ ...editForm, reason: e.target.value })} /></Field>
+            <div className="mt-4 flex gap-2">
+              <Button onClick={saveEdit}>Save</Button>
+              <Button variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
